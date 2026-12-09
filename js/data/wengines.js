@@ -7,9 +7,9 @@ G.Data.wengines = G.Data.wengines || {};
 G.Data.wengines.static_heartbeat = {
   id: 'static_heartbeat',
   name: '스태틱 하트비트',
-  owner: 'lyra',
+  owner: 'noa',
   color: 0xff4fa8,
-  desc: '심장 박동처럼 맥동하는 전류 증폭기. 리라 전용 W엔진.',
+  desc: '심장 박동처럼 맥동하는 전류 증폭기. 노아 전용 W엔진.',
   base: { atkPct: 0.12, critRate: 0.05 },
   baseText: '공격력 +12%, 치명타 확률 +5%',
   passiveName: '고동 증폭',

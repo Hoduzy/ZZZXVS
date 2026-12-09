@@ -79,9 +79,21 @@ class GachaScene extends Phaser.Scene {
     R.add(panel);
     R.add(G.Art.dotTile(this, cx - pw / 2 + 10, py + ph * 0.6, pw - 30, ph * 0.4 - 6, info.color, 0.1, 8, 1.6));
     const L = cx - pw / 2 + 24;
+    // 캐릭터 픽업 배너: 노아 SD 일러스트 (브이 포즈)
+    let textW = pw - 48;
+    if (this.banner === 'char') {
+      const k = Math.max(0.9, Math.min(1.75, (ph - 78) / 128, pw * 0.34 / 128));
+      const ix = cx + pw / 2 - 22 - 64 * k, iy = py + ph - 76;
+      const back = this.add.graphics();
+      back.fillStyle(G.PAL.cyan, 0.12).fillPoints(G.Art.para(ix - 64 * k - 6, py + 8, 128 * k + 12, ph - 16, 16), true);
+      R.add(back);
+      R.add(G.UI.text(this, ix + 10, py + 6, run.char.nameEn || '', 64 * k, '#00e5ff', { strokeThickness: 0 }).setOrigin(0.5, 0).setAlpha(0.18).setRotation(-0.08));
+      R.add(this.add.image(ix, iy, G.PixelArt.illustKey(run.char.sprite, run.cinema)).setOrigin(0.5, 1).setScale(k));
+      textW = pw - 60 - 128 * k * 0.9;
+    }
     R.add(G.UI.text(this, L, py + 12, info.name, small ? 19 : 22, info.css));
     R.add(G.UI.text(this, L, py + 44, info.status, 15, '#ffffff'));
-    R.add(G.UI.text(this, L, py + 68, info.reward, 13, '#d8dcf5', { wordWrap: { width: pw - 48, useAdvancedWrap: true }, lineSpacing: 3 }));
+    R.add(G.UI.text(this, L, py + 68, info.reward, 13, '#d8dcf5', { wordWrap: { width: textW, useAdvancedWrap: true }, lineSpacing: 3 }));
 
     // 천장 카운트
     const pity = run.pity[this.banner], sc = G.Gacha.sChance(pity);
@@ -170,7 +182,9 @@ class GachaScene extends Phaser.Scene {
       this.tweens.add({ targets: c, scaleX: 1, duration: dur, ease: 'Sine.easeOut' });
       if (res.rank === 'S') this.sBurst(c);
       else if (res.rank === 'A') this.cameras.main.shake(60, 0.002);
-      this.time.delayedCall(this.fast ? 20 : (res.rank === 'S' ? 900 : 120), done);
+      // 캐릭터 배너 S: 노아 일러스트가 튀어나오며 "NOA" 도장
+      if (res.rank === 'S' && this.banner === 'char' && !this.fast) this.time.delayedCall(450, () => this.noaPop(done));
+      else this.time.delayedCall(this.fast ? 20 : (res.rank === 'S' ? 900 : 120), done);
     } });
   }
 
@@ -195,6 +209,50 @@ class GachaScene extends Phaser.Scene {
       this.tweens.add({ targets: p, x: cx + Math.cos(a) * d, y: cy + Math.sin(a) * d, alpha: 0, scale: 0.3, duration: G.rand(500, 900), onComplete: () => p.destroy() });
     }
     this.tweens.add({ targets: c, scale: { from: 1.3, to: 1 }, duration: 400, ease: 'Back.easeOut' });
+  }
+
+  noaPop(done) {
+    const w = this.scale.width, h = this.scale.height, P = G.PAL, run = G.run;
+    const layer = this.add.container(0, 0).setDepth(50);
+    let finished = false;
+    const finish = () => {
+      if (finished) return; finished = true;
+      this.tweens.add({ targets: layer, alpha: 0, duration: 220, onComplete: () => { layer.destroy(); done(); } });
+    };
+    const dim = this.add.rectangle(0, 0, w, h, P.ink, 0.78).setOrigin(0).setInteractive();
+    dim.on('pointerup', finish);
+    layer.add(dim);
+    const k = Math.max(1, Math.min(h * 0.6 / 128, w * 0.8 / 128, 4));
+    const cx = w / 2, cy = h * 0.46;
+    // 빛줄기 + 하프톤
+    for (let i = 0; i < 12; i++) {
+      const r = this.add.rectangle(cx, cy, Math.max(w, h), 22, i % 2 ? P.cyan : P.yellow, 0.22).setOrigin(0, 0.5)
+        .setRotation(Math.PI * 2 * i / 12).setBlendMode(Phaser.BlendModes.ADD);
+      layer.add(r);
+      this.tweens.add({ targets: r, rotation: r.rotation + 0.6, duration: 2400 });
+    }
+    layer.add(G.Art.dotTile(this, 0, cy - 64 * k, w, 128 * k, P.cyan, 0.12, 10, 2));
+    const img = this.add.image(cx, cy + 64 * k, G.PixelArt.illustKey(run.char.sprite, run.cinema)).setOrigin(0.5, 1).setScale(0.2 * k).setAlpha(0);
+    layer.add(img);
+    this.tweens.add({ targets: img, scale: k, alpha: 1, duration: 420, ease: 'Back.easeOut' });
+    this.tweens.add({ targets: img, y: img.y - 8, yoyo: true, repeat: -1, delay: 420, duration: 600, ease: 'Sine.easeInOut' });
+    // NOA 도장
+    const fs = Math.min(150, w * 0.3);
+    const sy = cy + 64 * k - fs * 0.35;
+    const back = G.UI.text(this, cx + 8, sy + 8, run.char.nameEn || run.char.name, fs, P.css.pink, { strokeThickness: 0 }).setOrigin(0.5).setRotation(-0.12);
+    const front = G.UI.text(this, cx, sy, run.char.nameEn || run.char.name, fs, P.css.yellow, { strokeThickness: Math.round(fs / 9) }).setOrigin(0.5).setRotation(-0.12);
+    const sub = G.UI.text(this, cx, sy + fs * 0.55, 'S RANK  ·  ' + run.char.name, Math.max(16, fs * 0.17), '#ffffff').setOrigin(0.5, 0).setAlpha(0);
+    layer.add([back, front, sub]);
+    [back, front].forEach(t => t.setScale(3.2).setAlpha(0));
+    this.tweens.add({ targets: [back, front], scale: 1, alpha: 1, delay: 380, duration: 180, ease: 'Cubic.easeIn', onComplete: () => {
+      this.cameras.main.shake(220, 0.016);
+      this.cameras.main.flash(120, 255, 250, 180);
+      const ring = this.add.circle(cx, sy, fs * 0.6, P.yellow, 0.5).setBlendMode(Phaser.BlendModes.ADD);
+      layer.addAt(ring, 1);
+      this.tweens.add({ targets: ring, scale: 3, alpha: 0, duration: 500 });
+    } });
+    this.tweens.add({ targets: sub, alpha: 1, delay: 650, duration: 250 });
+    this.time.delayedCall(2300, finish);
   }
 
   finishResults(results, bottomY) {

@@ -10,6 +10,9 @@ class HUDScene extends Phaser.Scene {
     this.isTouch = this.sys.game.device.input.touch;
     this.vignette = this.add.image(0, 0, 'vignette').setOrigin(0).setDepth(-10);
     this.g = this.add.graphics();
+    // 체력바 왼쪽 SD 초상화 (무표정 / 피격 >< / 레벨업 미소)
+    this.face = this.add.image(0, 0, G.PixelArt.faceKey(G.run.char.sprite, 'normal', G.run.cinema)).setOrigin(0.5, 1);
+    this.faceState = ''; this.happyT = 0; this.lastLevel = G.run.level;
     const T = (s, c, o) => G.UI.text(this, 0, 0, '', s, c, o);
 
     this.tLevel = T(20, '#05050a', { stroke: '#05050a', strokeThickness: 0 }).setOrigin(0.5);
@@ -67,9 +70,9 @@ class HUDScene extends Phaser.Scene {
     this.hpW = Math.min(260, w * 0.38);
     // 좁은 화면: 시간은 체력바 아래 줄로
     const narrow = w < 640;
-    this.hpW = narrow ? Math.max(120, w - 250) : this.hpW;
-    this.tTime.setPosition(narrow ? 70 : w / 2, narrow ? 62 : 18).setFontSize(narrow ? 34 : 44);
-    this.tNext.setPosition(narrow ? 70 : w / 2, narrow ? 98 : 64);
+    this.hpW = narrow ? Math.max(110, w - 290) : this.hpW;
+    this.tTime.setPosition(narrow ? 150 : w / 2, narrow ? 58 : 18).setFontSize(narrow ? 34 : 44);
+    this.tNext.setPosition(narrow ? 150 : w / 2, narrow ? 94 : 64);
     this.filmIcon.setPosition(w - 26, 38);
     this.tFilm.setPosition(w - 46, 38);
     this.tKills.setPosition(w - 16, 56);
@@ -119,6 +122,25 @@ class HUDScene extends Phaser.Scene {
     });
   }
 
+  drawFace(g, dt) {
+    const gs = this.gs, run = G.run, P = G.PAL;
+    if (run.level > this.lastLevel) { this.lastLevel = run.level; this.happyT = 1.8; }
+    this.happyT = Math.max(0, this.happyT - dt);
+    const hurt = gs.p.hurtT > 0 || run.hp <= 0;
+    const expr = hurt ? 'hurt' : this.happyT > 0 ? 'happy' : 'normal';
+    const key = G.PixelArt.faceKey(run.char.sprite, expr, run.cinema);
+    if (key !== this.faceState && this.textures.exists(key)) { this.faceState = key; this.face.setTexture(key); }
+    const x = 12, y = 18, s = 68;
+    const col = hurt ? P.pink : this.happyT > 0 ? P.yellow : P.cyan;
+    g.fillStyle(P.ink, 1).fillPoints(G.Art.para(x + 3, y + 4, s, s, 10), true);
+    g.fillStyle(P.ink, 1).fillPoints(G.Art.para(x - 3, y - 3, s + 6, s + 6, 10), true);
+    g.fillStyle(hurt ? 0x3a0c24 : P.bg1, 1).fillPoints(G.Art.para(x, y, s, s, 10), true);
+    g.fillStyle(col, 0.25).fillPoints(G.Art.para(x, y + s * 0.55, s, s * 0.45, 10 * 0.45), true);
+    g.lineStyle(3, col, 1).strokePoints(G.Art.para(x, y, s, s, 10), true, true);
+    const shake = hurt && run.hp > 0 ? Math.sin(gs.clock * 60) * 2 : 0;
+    this.face.setPosition(x + s / 2 + 3 + shake, y + s - 1);
+  }
+
   update(time, delta) {
     const gs = this.gs, run = G.run;
     if (!run || !gs.p) return;
@@ -128,8 +150,11 @@ class HUDScene extends Phaser.Scene {
     // 경험치 바 (맨 위, 평행사변형)
     G.Art.bar(g, 16, 8, w - 40, 8, run.xp / run.xpNext, P.yellow, { skew: 8, outline: 2, back: 0x1b1f33 });
 
+    // SD 초상화 (기울어진 액자)
+    this.drawFace(g, delta / 1000);
+
     // 레벨 배지 + 체력 바
-    const lx = 16, ly = 26;
+    const lx = 90, ly = 26;
     g.fillStyle(P.ink, 1).fillPoints(G.Art.para(lx - 3, ly - 3, 62, 34, 10), true);
     g.fillStyle(P.yellow, 1).fillPoints(G.Art.para(lx, ly, 56, 28, 8), true);
     this.tLevel.setPosition(lx + 32, ly + 15).setText(`LV ${run.level}`);

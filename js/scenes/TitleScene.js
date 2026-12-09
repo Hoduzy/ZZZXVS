@@ -21,7 +21,7 @@ class TitleScene extends Phaser.Scene {
   }
   build() {
     const w = this.scale.width, h = this.scale.height, cx = w / 2, P = G.PAL;
-    const ch = G.Data.characters.lyra;
+    const ch = G.Data.characters.noa;
     this.bg = this.add.tileSprite(0, 0, w, h, 'bg_tile').setOrigin(0).setScrollFactor(0).setDepth(-100);
     this.world = new G.WorldDeco(this);
     this.world.update(0);
@@ -49,9 +49,8 @@ class TitleScene extends Phaser.Scene {
     // 캐릭터
     const py = h * 0.47;
     this.add.image(cx, py + 46 * s, 'shadow').setScale(3 * s);
-    const spr = this.add.sprite(cx, py, ch.sprite, 0).setScale(4.2 * s).play(ch.sprite + '_walk');
-    this.tweens.add({ targets: spr, y: py - 4, yoyo: true, repeat: -1, duration: 700, ease: 'Sine.easeInOut' });
-    G.UI.text(this, cx, py + 84 * s, ch.name, Math.max(20, 30 * s), P.css.yellow).setOrigin(0.5);
+    this.add.sprite(cx, py + 48 * s, ch.sprite).setOrigin(0.5, 46 / 48).setScale(3 * s).play(ch.sprite + '_idle');
+    G.UI.text(this, cx, py + 84 * s, `${ch.name}  ·  ${ch.nameEn}`, Math.max(20, 30 * s), P.css.yellow).setOrigin(0.5);
     G.UI.text(this, cx, py + 84 * s + 30, ch.title, Math.max(12, 15 * s), P.css.dim).setOrigin(0.5);
     const kit = `무기: ${ch.weapon.name}   스킬: ${ch.skills.map(x => x.name).join(' · ')}`;
     G.UI.text(this, cx, py + 84 * s + 52, kit, Math.max(12, 14 * s), '#d8dcf5', { align: 'center', wordWrap: { width: w - 30 } }).setOrigin(0.5, 0);
@@ -71,6 +70,6 @@ class TitleScene extends Phaser.Scene {
     if (this.starting) return;
     this.starting = true;
     this.cameras.main.fadeOut(250, 0, 0, 0);
-    this.time.delayedCall(260, () => this.scene.start('Game', { charId: 'lyra' }));
+    this.time.delayedCall(260, () => this.scene.start('Game', { charId: 'noa' }));
   }
 }

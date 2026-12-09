@@ -71,7 +71,7 @@ G.FX = {
   afterimages(scene, sprite, dx, dy) {
     for (let i = 1; i <= 3; i++) {
       const a = scene.add.sprite(sprite.x - dx * 16 * i, sprite.y - dy * 16 * i, sprite.texture.key, sprite.frame.name)
-        .setScale(sprite.scaleX, sprite.scaleY).setFlipX(sprite.flipX).setDepth(9).setTintFill(G.PAL.cyan).setAlpha(0.75 - i * 0.18)
+        .setScale(sprite.scaleX, sprite.scaleY).setOrigin(sprite.originX, sprite.originY).setFlipX(sprite.flipX).setDepth(9).setTintFill(G.PAL.cyan).setAlpha(0.75 - i * 0.18)
         .setBlendMode(Phaser.BlendModes.ADD);
       scene.tweens.add({ targets: a, alpha: 0, duration: 450 + i * 120, delay: 80, onComplete: () => a.destroy() });
     }

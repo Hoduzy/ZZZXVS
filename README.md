@@ -58,7 +58,7 @@ js/
 - **극한 회피**: 회피 시 0.3초 무적 대시. 누른 순간 0.2초 안에 맞을 공격이 있거나, 누른 뒤 0.2초 안에 공격이 닿으면 성공 → 1초간 시간 0.2배속 + 반격(카운터 스파크).
 - **드라이브 디스크**: 슬롯 1~6(슬롯마다 주 스탯 고정), 세트 3종(천둥 서곡/강철 심장/질풍 레코드). 등급은 획득 순간 B70/A25/S5%로 정해지고, 15% 확률로 한 단계, 이어서 35% 확률로 한 단계 더 상승하는 연출.
 - **가챠**: 1회 10필름. S5/A25/B70%, 21번째 뽑기부터 S 확률 +6%씩, 30번째 확정. 배너별 천장.
-- **캐릭터 리라 볼트하트**: 펄스 슈터(무기) / 아크 체인 / 볼트 오빗 / 오버로드 노바, 영화 6단계, 전용 W엔진 「스태틱 하트비트」(승급 5단계).
+- **캐릭터 노아(NOA)**: 펄스 슈터(무기) / 아크 체인 / 볼트 오빗 / 오버로드 노바, 영화 6단계, 전용 W엔진 「스태틱 하트비트」(승급 5단계).
 
 ## 캐릭터 추가 방법
 1. `js/data/characters.js` 형식대로 새 캐릭터 객체 추가 (스킬 `type`은 기존 4종 재사용 가능, 새 동작은 `systems/skills.js`의 `G.SkillTypes`에 추가)
@@ -67,8 +67,15 @@ js/
 4. 타이틀에서 캐릭터 선택 UI를 붙이면 `scene.start('Game', { charId })`로 시작
 
 ## 도트 스프라이트로 교체
-`js/assets.js`에 `{ key: 'char_lyra', url: 'assets/char_lyra.png' }`처럼 **같은 키**로 등록하면 끝.
-사용 키: `char_lyra, enemy_drone, enemy_grunt, enemy_spitter, enemy_charger, elite_brute, elite_warden, boss_colossus, proj_bolt, proj_enemy, orb, gem_xp, gem_xp_big, gem_xp_huge, pickup_film, pickup_heal, pickup_magnet, spark, particle, bg_tile`
+`js/assets.js`에 `{ key: 'char_noa', url: 'assets/char_noa.png' }`처럼 **같은 키**로 등록하면 끝.
+사용 키: `char_noa, enemy_drone, enemy_grunt, enemy_spitter, enemy_charger, elite_brute, elite_warden, boss_colossus, proj_bolt, proj_enemy, orb, gem_xp, gem_xp_big, gem_xp_huge, pickup_film, pickup_heal, pickup_magnet, spark, particle, bg_tile`
 
 ## 디버그 URL 파라미터
 `?start=290` 시작 시간(초) · `?films=500` 시작 필름 · `?xp=10` 경험치 배율 · `?god` 무적
+
+### 플레이어 캐릭터 도트 (노아)
+- `js/render/noa.js` — **팔레트(12색)**, 48x48 스프라이트 파츠 배열, 프레임 표, 애니메이션(대기 4 · 걷기 6 · 회피 3 · 피격 2 · 사망 4)
+- `js/render/noa_illust.js` — HUD 초상화 64x64(무표정 / 피격 / 레벨업 미소), 가챠 일러스트 128x128
+- `js/render/pixelart.js` — 배열 → 텍스처 엔진 (자동 외곽선, 기울이기/회전, 영화 단계 장식 변형)
+- 색 변경: `js/render/noa.js` 의 `palette` 만 고치면 스프라이트 · 초상화 · 일러스트에 모두 반영됩니다.
+- 영화 단계 장식: 1단계 비니 핀 · 3단계 헤드폰 빛나는 선 · 6단계 백팩 금색 눈 + 청록 입자

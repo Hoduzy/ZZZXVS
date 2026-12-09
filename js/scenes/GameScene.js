@@ -5,7 +5,7 @@
 class GameScene extends Phaser.Scene {
   constructor() { super('Game'); }
 
-  init(data) { this.charId = (data && data.charId) || 'lyra'; }
+  init(data) { this.charId = (data && data.charId) || 'noa'; }
 
   create() {
     const C = G.CONFIG;
@@ -26,6 +26,7 @@ class GameScene extends Phaser.Scene {
     this.ended = false;
     this.boss = null;
     this.dodgeQueued = false;
+    this.auraFx = null; this.dashFxAt = null;
 
     const w = this.scale.width, h = this.scale.height;
     this.bg = this.add.tileSprite(0, 0, w, h, 'bg_tile').setOrigin(0).setScrollFactor(0).setDepth(-100);
@@ -33,8 +34,10 @@ class GameScene extends Phaser.Scene {
     G.FX.init(this);
     this.fxLow = this.add.graphics().setDepth(1);
     this.playerShadow = this.add.image(0, 0, 'shadow').setDepth(2);
-    this.playerImg = this.add.sprite(0, 0, this.run.char.sprite, 0).setDepth(10).setScale(G.PLAYER_SCALE);
-    this.playerImg.play(this.run.char.sprite + '_idle');
+    // 플레이어 도트: 발밑 기준(origin), 영화 단계별 장식 텍스처(skin)
+    this.playerSkin = G.PixelArt.skinKey(this.run.char.sprite, this.run.cinema);
+    this.playerImg = this.add.sprite(0, 0, this.playerSkin).setOrigin(0.5, 46 / 48).setDepth(10).setScale(G.PLAYER_SCALE);
+    this.playerImg.play(this.playerSkin + '_idle');
     this.fxHigh = this.add.graphics().setDepth(30).setBlendMode(Phaser.BlendModes.ADD);
     this.uiG = this.add.graphics().setDepth(40);
     this.p = { x: 0, y: 0, r: C.PLAYER_RADIUS, face: 1, aimX: 1, aimY: 0, dashT: 0, dx: 0, dy: 0,
@@ -132,7 +135,10 @@ class GameScene extends Phaser.Scene {
     if (p.dashT > 0) {
       p.dashT -= dt;
       p.x += p.dx * C.DODGE.dashSpeed * dt; p.y += p.dy * C.DODGE.dashSpeed * dt;
-      if (Math.random() < 0.7) this.afterImage();
+      // 회피 잔상: 대시 한 번에 청록 잔상 3개
+      if (this.dashFxAt !== p.dodgeAt) { this.dashFxAt = p.dodgeAt; this.dashFxN = 0; }
+      const prog = 1 - p.dashT / C.DODGE.dashTime;
+      if (this.dashFxN < 3 && prog >= this.dashFxN / 3) { this.dashFxN++; this.afterImage(); }
     } else {
       p.x += mx * s.moveSpeed * dt; p.y += my * s.moveSpeed * dt;
     }
@@ -140,13 +146,29 @@ class GameScene extends Phaser.Scene {
     // 강철 심장 4세트: 체력 50% 이하 재생
     if (s.flags.iron4 && this.run.hp < s.maxHp * 0.5) this.run.hp = Math.min(s.maxHp, this.run.hp + s.maxHp * 0.01 * dt);
 
+    this.drawPlayer(p, len);
+  }
+
+  // 플레이어 그래픽: 위치 · 방향 · 애니메이션(회피 > 피격 > 걷기 > 대기) · 영화 단계 장식
+  drawPlayer(p, len) {
     const img = this.playerImg;
-    img.setPosition(p.x, p.y - 6).setFlipX(p.face < 0);
-    img.setAlpha(p.hurtT > 0 ? (Math.floor(this.clock * 20) % 2 ? 0.4 : 1) : (p.dashT > 0 ? 0.7 : 1));
-    // 대기 / 걷기 애니메이션
-    const anim = this.run.char.sprite + (len > 0.1 || p.dashT > 0 ? '_walk' : '_idle');
-    if (img.anims.getName() !== anim) img.play(anim);
-    this.playerShadow.setPosition(p.x, p.y + 18);
+    img.setPosition(p.x, p.y + 20).setFlipX(p.face < 0);
+    img.setAlpha(p.hurtT > 0 && p.hurtT < 0.3 ? (Math.floor(this.clock * 20) % 2 ? 0.5 : 1) : 1);
+    const skin = G.PixelArt.skinKey(this.run.char.sprite, this.run.cinema);
+    this.playerSkin = skin;
+    const state = p.dashT > 0 ? 'dodge' : p.hurtT > 0.2 ? 'hurt' : len > 0.1 ? 'walk' : 'idle';
+    const anim = `${skin}_${state}`;
+    if (img.anims.getName() !== anim && this.anims.exists(anim)) img.play(anim);
+    this.playerShadow.setPosition(p.x, p.y + 19);
+    // 영화 6단계: 몸 주변에 청록 입자가 떠다님
+    if (this.run.cinema >= 6 && !this.auraFx) {
+      this.auraFx = this.add.particles(0, 0, 'particle', {
+        x: { min: -26, max: 26 }, y: { min: -50, max: 10 }, lifespan: { min: 700, max: 1200 },
+        speedY: { min: -40, max: -15 }, speedX: { min: -8, max: 8 }, scale: { start: 1.3, end: 0 },
+        alpha: { start: 0.9, end: 0 }, tint: G.PAL.cyan, blendMode: 'ADD', frequency: 70, quantity: 1,
+      }).setDepth(11);
+      this.auraFx.startFollow(img);
+    }
   }
 
   tryDodge(mx, my) {
@@ -218,8 +240,9 @@ class GameScene extends Phaser.Scene {
   afterImage() {
     const p = this.p;
     const pi = this.playerImg;
-    const ai = this.add.image(pi.x, pi.y, pi.texture.key, pi.frame.name).setDepth(9).setAlpha(0.4).setTintFill(G.PAL.cyan).setFlipX(pi.flipX).setScale(pi.scaleX);
-    this.tweens.add({ targets: ai, alpha: 0, duration: 220, onComplete: () => ai.destroy() });
+    const ai = this.add.image(pi.x, pi.y, pi.texture.key, pi.frame.name).setOrigin(pi.originX, pi.originY).setDepth(9).setAlpha(0.55)
+      .setTintFill(G.PAL.cyan).setFlipX(pi.flipX).setScale(pi.scaleX).setBlendMode(Phaser.BlendModes.ADD);
+    this.tweens.add({ targets: ai, alpha: 0, duration: 300, onComplete: () => ai.destroy() });
   }
 
   damagePlayer(dmg, src) {
@@ -236,8 +259,6 @@ class GameScene extends Phaser.Scene {
     run.hp -= d;
     p.hurtT = 0.45;
     this.cameras.main.shake(90, 0.005);
-    this.playerImg.setTintFill(0xff4040);
-    this.time.delayedCall(80, () => this.playerImg.clearTint());
     this.dmgNumber(p.x, p.y - 30, d, false, '#ff2e88');
   }
 
@@ -618,8 +639,12 @@ class GameScene extends Phaser.Scene {
     this.ended = true;
     const run = this.run;
     if (!victory) {
-      this.playerImg.setTintFill(0xff4040);
-      this.tweens.add({ targets: this.playerImg, alpha: 0, scale: G.PLAYER_SCALE * 1.6, duration: 800 });
+      // 사망: 뒤로 넘어지며 눈이 @@ (4프레임)
+      const img = this.playerImg;
+      if (this.anims.exists(this.playerSkin + '_death')) img.play(this.playerSkin + '_death');
+      img.setAlpha(1);
+      if (this.auraFx) this.auraFx.stop();
+      this.tweens.add({ targets: img, alpha: 0.35, delay: 900, duration: 400 });
       this.hud().announce('신호 두절…', '#ff5050', 44);
     }
     this.time.delayedCall(victory ? 600 : 1400, () => {

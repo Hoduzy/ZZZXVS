@@ -11,14 +11,15 @@
 // ===================================================================
 G.Data.characters = G.Data.characters || {};
 
-G.Data.characters.lyra = {
-  id: 'lyra',
-  name: '리라 볼트하트',
-  title: '야간 배송대 · 전기 속성 강습 요원',
-  bio: '정전된 구역만 골라 달리는 배송원. 몸에 흐르는 전류로 길을 연다.',
-  color: 0x39d0ff,
-  css: '#39d0ff',
-  sprite: 'char_lyra',
+G.Data.characters.noa = {
+  id: 'noa',
+  name: '노아',
+  nameEn: 'NOA',
+  title: '정전 구역 펑크 · 전기 속성 강습 요원',
+  bio: '무표정하고 시큰둥하지만 은근히 귀여운 펑크 소녀. 헤드폰 속 전류로 밤거리를 달린다.',
+  color: 0x00e5ff,
+  css: '#00e5ff',
+  sprite: 'char_noa',   // 도트: js/render/noa.js · 초상화/일러스트: js/render/noa_illust.js
   wengine: 'static_heartbeat',
 
   base: { maxHp: 120, atk: 20, def: 0, critRate: 0.05, critDmg: 0.5, moveSpeed: 200, pickupRange: 90 },
