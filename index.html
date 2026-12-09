@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>PULSE DISTRICT — 15분 생존 프로토콜</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="game"></div>
+
+  <!-- 엔진 -->
+  <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
+
+  <!-- 설정 / 에셋 목록 -->
+  <script src="js/config.js"></script>
+  <script src="js/assets.js"></script>
+
+  <!-- 데이터 (캐릭터 추가 시 이 폴더에 파일 추가) -->
+  <script src="js/data/characters.js"></script>
+  <script src="js/data/wengines.js"></script>
+  <script src="js/data/discsets.js"></script>
+  <script src="js/data/buffs.js"></script>
+  <script src="js/data/enemies.js"></script>
+
+  <!-- 그래픽 (임시 도형 텍스처) -->
+  <script src="js/render/sprites.js"></script>
+
+  <!-- 게임 시스템 (순수 로직) -->
+  <script src="js/systems/grid.js"></script>
+  <script src="js/systems/stats.js"></script>
+  <script src="js/systems/run.js"></script>
+  <script src="js/systems/discs.js"></script>
+  <script src="js/systems/levelup.js"></script>
+  <script src="js/systems/gacha.js"></script>
+  <script src="js/systems/skills.js"></script>
+  <script src="js/systems/enemyai.js"></script>
+  <script src="js/systems/spawner.js"></script>
+
+  <!-- UI 헬퍼 -->
+  <script src="js/ui/ui.js"></script>
+
+  <!-- 씬 -->
+  <script src="js/scenes/BootScene.js"></script>
+  <script src="js/scenes/TitleScene.js"></script>
+  <script src="js/scenes/GameScene.js"></script>
+  <script src="js/scenes/HUDScene.js"></script>
+  <script src="js/scenes/LevelUpScene.js"></script>
+  <script src="js/scenes/GachaScene.js"></script>
+  <script src="js/scenes/ResultScene.js"></script>
+
+  <script src="js/main.js"></script>
+</body>
+</html>

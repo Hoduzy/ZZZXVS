@@ -1,0 +1,219 @@
+// ===================================================================
+// 런 안 가챠 화면. 열려 있는 동안 게임 씬은 일시정지(시간 정지).
+// ===================================================================
+class GachaScene extends Phaser.Scene {
+  constructor() { super('Gacha'); }
+
+  create() {
+    const w = this.scale.width, h = this.scale.height;
+    this.banner = this.banner || 'char';
+    this.busy = false;
+    this.add.rectangle(-60, -60, w + 120, h + 120, 0x05040c, 0.92).setOrigin(0).setInteractive();
+    // 배경 장식 줄무늬
+    const deco = this.add.graphics();
+    for (let i = -h; i < w; i += 46) deco.fillStyle(0xffa020, 0.035).fillPoints([{ x: i, y: 0 }, { x: i + 20, y: 0 }, { x: i + 20 + h, y: h }, { x: i + h, y: h }], true);
+    this.root = this.add.container(0, 0);
+    this.buildMain();
+    this.input.keyboard.on('keydown-ESC', () => { if (!this.busy && this.mode === 'main') this.close(); });
+    this.input.keyboard.on('keydown-G', () => { if (!this.busy && this.mode === 'main') this.close(); });
+    this.input.keyboard.on('keydown-ONE', () => { if (this.mode === 'main') this.doPull(1); });
+    this.input.keyboard.on('keydown-TWO', () => { if (this.mode === 'main') this.doPull(10); });
+  }
+
+  clearRoot() { this.root.removeAll(true); }
+
+  bannerInfo() {
+    const run = G.run, ch = run.char;
+    if (this.banner === 'char') {
+      const next = run.cinema < 6 ? ch.cinema[run.cinema] : null;
+      return {
+        name: `캐릭터 픽업 · ${ch.name}`, color: ch.color, css: ch.css,
+        status: `현재 영화 단계  ${run.cinema} / 6`,
+        reward: next ? `S 획득 시 → 영화 ${run.cinema + 1}단계「${next.name}」\n${next.desc}` : `최대 단계 달성! S 획득 시 필름 ${G.CONFIG.GACHA.refundS} 환급`,
+      };
+    }
+    const w = G.Data.wengines[ch.wengine], r = run.wengine ? run.wengine.refine : 0;
+    return {
+      name: `W엔진 픽업 · ${w.name}`, color: w.color, css: '#ff7fc0',
+      status: r ? `장착 중 · 승급 ${r} / 5` : '미보유',
+      reward: r === 0 ? `S 획득 시 → ${w.name} 장착 (${w.baseText})\n[${w.passiveName}] ${w.passiveText(1)}`
+        : r < 5 ? `S 획득 시 → 승급 ${r + 1}단계\n[${w.passiveName}] ${w.passiveText(r + 1)}`
+        : `최대 승급 달성! S 획득 시 필름 ${G.CONFIG.GACHA.refundS} 환급`,
+    };
+  }
+
+  buildMain() {
+    this.mode = 'main';
+    this.clearRoot();
+    const run = G.run, w = this.scale.width, h = this.scale.height, C = G.CONFIG.GACHA, R = this.root;
+    const pw = Math.min(660, w - 24), cx = w / 2;
+    const small = h < 560, narrow = w < 560;
+
+    R.add(G.UI.text(this, cx, narrow ? 70 : small ? 22 : 34, '신호 탐색 · 런 가챠', small || narrow ? 22 : 30, '#ffc040').setOrigin(0.5));
+    R.add(G.UI.text(this, cx, narrow ? 96 : small ? 46 : 64, '⏸ 가챠 화면이 열려 있는 동안 시간이 멈춥니다', 12, '#aab3d6').setOrigin(0.5));
+    const filmIcon = this.add.image(w - 28, 26, 'pickup_film').setScale(1.3);
+    R.add(filmIcon);
+    R.add(G.UI.text(this, w - 46, 26, `${run.films}`, 22, '#ffc040').setOrigin(1, 0.5));
+    R.add(G.UI.button(this, 60, 26, 100, 38, '✕ 닫기', () => this.close(), { size: 15, color: 0x2a1020, border: 0xff6080 }));
+
+    // 배너 탭
+    const tabY = narrow ? 134 : small ? 84 : 108, tw = Math.min(200, (pw - 12) / 2);
+    [['char', '캐릭터 픽업'], ['weng', 'W엔진 픽업']].forEach(([id, label], i) => {
+      const sel = this.banner === id;
+      const b = G.UI.button(this, cx + (i ? 1 : -1) * (tw / 2 + 6), tabY, tw, 40, label, () => { if (this.banner !== id) { this.banner = id; this.buildMain(); } },
+        { size: 16, color: sel ? 0x4a3008 : 0x141a2a, border: sel ? 0xffc040 : 0x3a4466 });
+      R.add(b);
+    });
+
+    // 배너 패널
+    const info = this.bannerInfo();
+    const py = tabY + 30, ph = Math.max(220, Math.min(290, h - py - 110));
+    const panel = this.add.rectangle(cx, py + ph / 2, pw, ph, 0x0e1222, 0.97).setStrokeStyle(3, info.color);
+    R.add(panel);
+    const strip = this.add.rectangle(cx - pw / 2 + 6, py + ph / 2, 8, ph - 12, info.color, 1);
+    R.add(strip);
+    const L = cx - pw / 2 + 24;
+    R.add(G.UI.text(this, L, py + 12, info.name, small ? 19 : 22, info.css));
+    R.add(G.UI.text(this, L, py + 44, info.status, 15, '#ffffff'));
+    R.add(G.UI.text(this, L, py + 68, info.reward, 13, '#cfd6ff', { wordWrap: { width: pw - 48, useAdvancedWrap: true }, lineSpacing: 3 }));
+
+    // 천장 카운트
+    const pity = run.pity[this.banner], sc = G.Gacha.sChance(pity);
+    const barY = py + ph - 58, barW = pw - 48;
+    R.add(G.UI.text(this, L, barY - 24, `천장 ${pity} / ${C.hardPity}  ·  다음 뽑기 S 확률 ${G.pct(sc, sc < 1 ? 0 : 0)}${pity + 1 > C.softPityStart ? '  ▲상승 중' : ''}`, 14, pity + 1 > C.softPityStart ? '#ffc040' : '#ffffff'));
+    const g = this.add.graphics();
+    g.fillStyle(0x05060c, 1).fillRect(L, barY, barW, 12);
+    g.fillStyle(pity + 1 > C.softPityStart ? 0xffc040 : 0x4aa3ff, 1).fillRect(L, barY, barW * pity / C.hardPity, 12);
+    g.lineStyle(2, 0xffc040, 1).lineBetween(L + barW * C.softPityStart / C.hardPity, barY - 4, L + barW * C.softPityStart / C.hardPity, barY + 16);
+    R.add(g);
+    R.add(G.UI.text(this, L, barY + 18, `S 5% · A 25% · B 70%  |  20회부터 S 확률 상승 · 30회 S 확정 (배너별)`, 11, '#8a93b6', { wordWrap: { width: barW, useAdvancedWrap: true } }));
+
+    // 뽑기 버튼
+    const by = Math.min(h - 40, py + ph + 46);
+    const bw = Math.min(200, (w - 36) / 2);
+    const b1 = G.UI.button(this, cx - bw / 2 - 8, by, bw, 56, `1회 뽑기\n🎞 ${C.cost}`, () => this.doPull(1), { size: 16, color: 0x14324a, border: 0x39d0ff });
+    const b10 = G.UI.button(this, cx + bw / 2 + 8, by, bw, 56, `10회 뽑기\n🎞 ${C.cost * 10}`, () => this.doPull(10), { size: 16, color: 0x4a3008, border: 0xffc040, hover: 0x6a4810 });
+    b1.setEnabled(G.Gacha.canPull(run, 1)); b10.setEnabled(G.Gacha.canPull(run, 10));
+    R.add([b1, b10]);
+    R.add(G.UI.text(this, cx, by + 38, `누적 뽑기  캐릭터 ${run.pulls.char}회 · W엔진 ${run.pulls.weng}회${narrow ? '' : '   (키보드 1 / 2, Esc 닫기)'}`, 12, '#8a93b6').setOrigin(0.5, 0));
+  }
+
+  doPull(n) {
+    if (this.busy) return;
+    const results = G.Gacha.pull(G.run, this.banner, n);
+    if (!results) { this.cameras.main.shake(120, 0.004); return; }
+    G.run.refreshStats();
+    this.showResults(results);
+  }
+
+  // ------------------------------------------------------------------ 결과 연출
+  showResults(results) {
+    this.mode = 'result';
+    this.busy = true; this.fast = false;
+    this.clearRoot();
+    const w = this.scale.width, h = this.scale.height, R = this.root, n = results.length;
+    const cols = n === 1 ? 1 : 5, rows = Math.ceil(n / cols);
+    const cw = n === 1 ? 150 : Math.max(58, Math.min(116, (w - 30) / 5 - 10));
+    const chh = Math.min(cw * 1.45, (h - 170) / rows - 12);
+    const gx = cw + 10, gy = chh + 12;
+    const x0 = w / 2 - ((cols - 1) * gx) / 2, y0 = h / 2 - ((rows - 1) * gy) / 2 - 20;
+
+    const hasS = results.some(r => r.rank === 'S');
+    const title = G.UI.text(this, w / 2, 30, hasS ? '…강한 신호 감지!' : '신호 해독 중…', 24, hasS ? '#ffc040' : '#cfd6ff').setOrigin(0.5);
+    R.add(title);
+    const skip = this.add.rectangle(0, 0, w, h, 0, 0.001).setOrigin(0).setInteractive();
+    skip.on('pointerup', () => { this.fast = true; });
+    R.add(skip);
+
+    const cards = results.map((res, i) => {
+      const x = x0 + (i % cols) * gx, y = y0 + Math.floor(i / cols) * gy;
+      const c = this.add.container(x, y);
+      const back = this.add.rectangle(0, 0, cw, chh, 0x1b2033, 1).setStrokeStyle(2, 0x4a5580);
+      const mark = G.UI.text(this, 0, 0, '◈', Math.min(36, cw * 0.4), '#4a5580').setOrigin(0.5);
+      c.add([back, mark]); c.back = back; c.mark = mark; c.res = res; c.cw = cw; c.chh = chh;
+      R.add(c);
+      c.setScale(0); this.tweens.add({ targets: c, scale: 1, delay: i * 40, duration: 200, ease: 'Back.easeOut' });
+      return c;
+    });
+
+    let i = 0;
+    const next = () => {
+      if (i >= cards.length) { this.finishResults(results, y0 + (rows - 1) * gy + chh / 2); return; }
+      const c = cards[i++];
+      if (c.res.rank === 'S' && !this.fast) {
+        // S 예고: 금빛 맥동 후 뒤집기
+        c.back.setStrokeStyle(4, 0xffc040);
+        this.tweens.add({ targets: c, scale: 1.15, yoyo: true, repeat: 1, duration: 160, onComplete: () => this.flip(c, next) });
+        this.cameras.main.shake(300, 0.006);
+      } else this.flip(c, next);
+    };
+    this.time.delayedCall(n * 40 + 300, next);
+  }
+
+  flip(c, done) {
+    const res = c.res, rk = G.CONFIG.RANK[res.rank];
+    const dur = this.fast ? 50 : (res.rank === 'S' ? 180 : 110);
+    this.tweens.add({ targets: c, scaleX: 0, duration: dur, ease: 'Sine.easeIn', onComplete: () => {
+      c.back.setFillStyle(res.rank === 'S' ? 0x3a2600 : res.rank === 'A' ? 0x24103a : 0x0e2036, 1).setStrokeStyle(3, rk.color);
+      c.mark.destroy();
+      const fs = Math.min(40, c.cw * 0.42);
+      c.add(G.UI.text(this, 0, -c.chh / 2 + fs * 0.7, res.rank, fs, rk.css).setOrigin(0.5));
+      c.add(G.UI.text(this, 0, -c.chh / 2 + fs * 1.45, res.title, Math.max(10, Math.min(14, c.cw / 8)), '#ffffff', { align: 'center', wordWrap: { width: c.cw - 8, useAdvancedWrap: true } }).setOrigin(0.5, 0));
+      c.add(G.UI.text(this, 0, c.chh / 2 - 6, res.sub, Math.max(9, Math.min(12, c.cw / 9.5)), rk.css, { align: 'center', wordWrap: { width: c.cw - 8, useAdvancedWrap: true } }).setOrigin(0.5, 1));
+      this.tweens.add({ targets: c, scaleX: 1, duration: dur, ease: 'Sine.easeOut' });
+      if (res.rank === 'S') this.sBurst(c);
+      else if (res.rank === 'A') this.cameras.main.shake(60, 0.002);
+      this.time.delayedCall(this.fast ? 20 : (res.rank === 'S' ? 900 : 120), done);
+    } });
+  }
+
+  // S 등급: 큰 화면 흔들림 + 섬광 + 빛줄기
+  sBurst(c) {
+    const cx = c.x, cy = c.y, color = G.CONFIG.RANK.S.color;
+    this.cameras.main.shake(500, 0.022);
+    this.cameras.main.flash(350, 255, 220, 140);
+    for (let k = 0; k < 16; k++) {
+      const r = this.add.rectangle(cx, cy, Math.max(this.scale.width, this.scale.height), 14, color, 0.4)
+        .setOrigin(0, 0.5).setRotation((Math.PI * 2 * k) / 16).setBlendMode(Phaser.BlendModes.ADD);
+      this.root.addAt(r, 1);
+      this.tweens.add({ targets: r, rotation: r.rotation + 0.8, alpha: 0, duration: 1600, ease: 'Cubic.easeOut', onComplete: () => r.destroy() });
+    }
+    const glow = this.add.circle(cx, cy, 40, color, 0.8).setBlendMode(Phaser.BlendModes.ADD);
+    this.root.addAt(glow, 1);
+    this.tweens.add({ targets: glow, scale: 6, alpha: 0, duration: 800, onComplete: () => glow.destroy() });
+    for (let k = 0; k < 24; k++) {
+      const p = this.add.image(cx, cy, 'particle').setTint(color).setBlendMode(Phaser.BlendModes.ADD);
+      this.root.add(p);
+      const a = Math.random() * Math.PI * 2, d = G.rand(80, 220);
+      this.tweens.add({ targets: p, x: cx + Math.cos(a) * d, y: cy + Math.sin(a) * d, alpha: 0, scale: 0.3, duration: G.rand(500, 900), onComplete: () => p.destroy() });
+    }
+    this.tweens.add({ targets: c, scale: { from: 1.3, to: 1 }, duration: 400, ease: 'Back.easeOut' });
+  }
+
+  finishResults(results, bottomY) {
+    this.busy = false;
+    const hasS = results.some(r => r.rank === 'S');
+    this.root.add(G.UI.text(this, this.scale.width / 2, 62, hasS ? 'S 등급 획득!' : '뽑기 완료', 16, hasS ? '#ffc040' : '#aab3d6').setOrigin(0.5));
+    const w = this.scale.width, h = this.scale.height;
+    const big = results.filter(r => r.big);
+    const lines = big.map(r => `★ ${r.title}: ${r.sub}${r.desc ? '\n   ' + r.desc : ''}`);
+    const nA = results.filter(r => r.rank === 'A').length, nB = results.filter(r => r.rank === 'B').length;
+    if (nA) lines.push(`A ${nA}개: 런 버프 획득`);
+    if (nB) lines.push(`B ${nB}개: 필름 ${nB * G.CONFIG.GACHA.refundB} 환급`);
+    const t = G.UI.text(this, w / 2, Math.min(h - 110, bottomY + 14), lines.join('\n'), 13, '#ffffff', { align: 'center', wordWrap: { width: Math.min(620, w - 20), useAdvancedWrap: true } }).setOrigin(0.5, 0);
+    this.root.add(t);
+    const by = Math.min(h - 32, t.y + t.height + 32);
+    this.root.add(G.UI.button(this, w / 2, by, 180, 46, '확인', () => this.buildMain()));
+    this.input.keyboard.once('keydown-SPACE', () => { if (this.mode === 'result') this.buildMain(); });
+  }
+
+  close() {
+    if (this.closing) return;
+    this.closing = true;
+    this.scene.stop();
+    this.scene.resume('Game');
+  }
+
+  // 다음에 열 때 상태 초기화
+  init() { this.closing = false; }
+}
