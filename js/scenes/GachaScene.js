@@ -8,10 +8,11 @@ class GachaScene extends Phaser.Scene {
     const w = this.scale.width, h = this.scale.height;
     this.banner = this.banner || 'char';
     this.busy = false;
-    this.add.rectangle(-60, -60, w + 120, h + 120, 0x05040c, 0.92).setOrigin(0).setInteractive();
-    // 배경 장식 줄무늬
+    this.add.rectangle(-60, -60, w + 120, h + 120, 0x05050a, 0.93).setOrigin(0).setInteractive();
+    // 배경: 사선 띠 + 하프톤
     const deco = this.add.graphics();
-    for (let i = -h; i < w; i += 46) deco.fillStyle(0xffa020, 0.035).fillPoints([{ x: i, y: 0 }, { x: i + 20, y: 0 }, { x: i + 20 + h, y: h }, { x: i + h, y: h }], true);
+    for (let i = -h; i < w; i += 64) deco.fillStyle(G.PAL.pink, 0.04).fillPoints([{ x: i, y: 0 }, { x: i + 22, y: 0 }, { x: i + 22 + h, y: h }, { x: i + h, y: h }], true);
+    G.Art.dotTile(this, 0, h * 0.55, w, h * 0.45, G.PAL.yellow, 0.06, 12, 2);
     this.root = this.add.container(0, 0);
     this.buildMain();
     this.input.keyboard.on('keydown-ESC', () => { if (!this.busy && this.mode === 'main') this.close(); });
@@ -27,14 +28,14 @@ class GachaScene extends Phaser.Scene {
     if (this.banner === 'char') {
       const next = run.cinema < 6 ? ch.cinema[run.cinema] : null;
       return {
-        name: `캐릭터 픽업 · ${ch.name}`, color: ch.color, css: ch.css,
+        name: `캐릭터 픽업 · ${ch.name}`, color: G.PAL.cyan, css: G.PAL.css.cyan,
         status: `현재 영화 단계  ${run.cinema} / 6`,
         reward: next ? `S 획득 시 → 영화 ${run.cinema + 1}단계「${next.name}」\n${next.desc}` : `최대 단계 달성! S 획득 시 필름 ${G.CONFIG.GACHA.refundS} 환급`,
       };
     }
     const w = G.Data.wengines[ch.wengine], r = run.wengine ? run.wengine.refine : 0;
     return {
-      name: `W엔진 픽업 · ${w.name}`, color: w.color, css: '#ff7fc0',
+      name: `W엔진 픽업 · ${w.name}`, color: G.PAL.pink, css: G.PAL.css.pink,
       status: r ? `장착 중 · 승급 ${r} / 5` : '미보유',
       reward: r === 0 ? `S 획득 시 → ${w.name} 장착 (${w.baseText})\n[${w.passiveName}] ${w.passiveText(1)}`
         : r < 5 ? `S 획득 시 → 승급 ${r + 1}단계\n[${w.passiveName}] ${w.passiveText(r + 1)}`
@@ -49,53 +50,58 @@ class GachaScene extends Phaser.Scene {
     const pw = Math.min(660, w - 24), cx = w / 2;
     const small = h < 560, narrow = w < 560;
 
-    R.add(G.UI.text(this, cx, narrow ? 70 : small ? 22 : 34, '신호 탐색 · 런 가챠', small || narrow ? 22 : 30, '#ffc040').setOrigin(0.5));
-    R.add(G.UI.text(this, cx, narrow ? 96 : small ? 46 : 64, '⏸ 가챠 화면이 열려 있는 동안 시간이 멈춥니다', 12, '#aab3d6').setOrigin(0.5));
+    R.add(G.UI.text(this, cx, narrow ? 70 : small ? 22 : 34, '신호 탐색 · 런 가챠', small || narrow ? 22 : 30, '#f5e400').setOrigin(0.5));
+    R.add(G.UI.text(this, cx, narrow ? 96 : small ? 46 : 64, '⏸ 가챠 화면이 열려 있는 동안 시간이 멈춥니다', 12, '#8a90b8').setOrigin(0.5));
     const filmIcon = this.add.image(w - 28, 26, 'pickup_film').setScale(1.3);
     R.add(filmIcon);
-    R.add(G.UI.text(this, w - 46, 26, `${run.films}`, 22, '#ffc040').setOrigin(1, 0.5));
-    R.add(G.UI.button(this, 60, 26, 100, 38, '✕ 닫기', () => this.close(), { size: 15, color: 0x2a1020, border: 0xff6080 }));
+    R.add(G.UI.text(this, w - 46, 26, `${run.films}`, 22, '#f5e400').setOrigin(1, 0.5));
+    R.add(G.UI.button(this, 60, 26, 100, 38, '✕ 닫기', () => this.close(), { size: 15, color: 0x2a1020, border: 0xff2e88 }));
 
     // 배너 탭
     const tabY = narrow ? 134 : small ? 84 : 108, tw = Math.min(200, (pw - 12) / 2);
     [['char', '캐릭터 픽업'], ['weng', 'W엔진 픽업']].forEach(([id, label], i) => {
       const sel = this.banner === id;
       const b = G.UI.button(this, cx + (i ? 1 : -1) * (tw / 2 + 6), tabY, tw, 40, label, () => { if (this.banner !== id) { this.banner = id; this.buildMain(); } },
-        { size: 16, color: sel ? 0x4a3008 : 0x141a2a, border: sel ? 0xffc040 : 0x3a4466 });
+        { size: 18, fill: sel ? 0x3a3610 : 0x161a2b, border: sel ? 0xf5e400 : 0x3a4466 });
       R.add(b);
     });
 
     // 배너 패널
     const info = this.bannerInfo();
     const py = tabY + 30, ph = Math.max(220, Math.min(290, h - py - 110));
-    const panel = this.add.rectangle(cx, py + ph / 2, pw, ph, 0x0e1222, 0.97).setStrokeStyle(3, info.color);
+    const panel = this.add.graphics();
+    const pp = G.Art.para(cx - pw / 2 - 8, py, pw, ph, 16);
+    panel.fillStyle(G.PAL.ink, 1).fillPoints(pp.map(q => ({ x: q.x + 7, y: q.y + 7 })), true);
+    panel.fillStyle(G.PAL.ink, 1).fillPoints(G.Art.para(cx - pw / 2 - 12, py - 4, pw + 8, ph + 8, 16), true);
+    panel.fillStyle(G.PAL.bg1, 1).fillPoints(pp, true);
+    panel.lineStyle(4, info.color, 1).strokePoints(pp, true, true);
+    panel.fillStyle(info.color, 1).fillPoints(G.Art.para(cx - pw / 2 - 2, py + 10, 8, ph - 20, 0), true);
     R.add(panel);
-    const strip = this.add.rectangle(cx - pw / 2 + 6, py + ph / 2, 8, ph - 12, info.color, 1);
-    R.add(strip);
+    R.add(G.Art.dotTile(this, cx - pw / 2 + 10, py + ph * 0.6, pw - 30, ph * 0.4 - 6, info.color, 0.1, 8, 1.6));
     const L = cx - pw / 2 + 24;
     R.add(G.UI.text(this, L, py + 12, info.name, small ? 19 : 22, info.css));
     R.add(G.UI.text(this, L, py + 44, info.status, 15, '#ffffff'));
-    R.add(G.UI.text(this, L, py + 68, info.reward, 13, '#cfd6ff', { wordWrap: { width: pw - 48, useAdvancedWrap: true }, lineSpacing: 3 }));
+    R.add(G.UI.text(this, L, py + 68, info.reward, 13, '#d8dcf5', { wordWrap: { width: pw - 48, useAdvancedWrap: true }, lineSpacing: 3 }));
 
     // 천장 카운트
     const pity = run.pity[this.banner], sc = G.Gacha.sChance(pity);
     const barY = py + ph - 58, barW = pw - 48;
-    R.add(G.UI.text(this, L, barY - 24, `천장 ${pity} / ${C.hardPity}  ·  다음 뽑기 S 확률 ${G.pct(sc, sc < 1 ? 0 : 0)}${pity + 1 > C.softPityStart ? '  ▲상승 중' : ''}`, 14, pity + 1 > C.softPityStart ? '#ffc040' : '#ffffff'));
+    R.add(G.UI.text(this, L, barY - 24, `천장 ${pity} / ${C.hardPity}  ·  다음 뽑기 S 확률 ${G.pct(sc, sc < 1 ? 0 : 0)}${pity + 1 > C.softPityStart ? '  ▲상승 중' : ''}`, 14, pity + 1 > C.softPityStart ? '#f5e400' : '#ffffff'));
     const g = this.add.graphics();
     g.fillStyle(0x05060c, 1).fillRect(L, barY, barW, 12);
-    g.fillStyle(pity + 1 > C.softPityStart ? 0xffc040 : 0x4aa3ff, 1).fillRect(L, barY, barW * pity / C.hardPity, 12);
-    g.lineStyle(2, 0xffc040, 1).lineBetween(L + barW * C.softPityStart / C.hardPity, barY - 4, L + barW * C.softPityStart / C.hardPity, barY + 16);
+    g.fillStyle(pity + 1 > C.softPityStart ? 0xf5e400 : 0x00e5ff, 1).fillRect(L, barY, barW * pity / C.hardPity, 12);
+    g.lineStyle(2, 0xf5e400, 1).lineBetween(L + barW * C.softPityStart / C.hardPity, barY - 4, L + barW * C.softPityStart / C.hardPity, barY + 16);
     R.add(g);
-    R.add(G.UI.text(this, L, barY + 18, `S 5% · A 25% · B 70%  |  20회부터 S 확률 상승 · 30회 S 확정 (배너별)`, 11, '#8a93b6', { wordWrap: { width: barW, useAdvancedWrap: true } }));
+    R.add(G.UI.text(this, L, barY + 18, `S 5% · A 25% · B 70%  |  20회부터 S 확률 상승 · 30회 S 확정 (배너별)`, 11, '#8a90b8', { wordWrap: { width: barW, useAdvancedWrap: true } }));
 
     // 뽑기 버튼
     const by = Math.min(h - 40, py + ph + 46);
     const bw = Math.min(200, (w - 36) / 2);
-    const b1 = G.UI.button(this, cx - bw / 2 - 8, by, bw, 56, `1회 뽑기\n🎞 ${C.cost}`, () => this.doPull(1), { size: 16, color: 0x14324a, border: 0x39d0ff });
-    const b10 = G.UI.button(this, cx + bw / 2 + 8, by, bw, 56, `10회 뽑기\n🎞 ${C.cost * 10}`, () => this.doPull(10), { size: 16, color: 0x4a3008, border: 0xffc040, hover: 0x6a4810 });
+    const b1 = G.UI.button(this, cx - bw / 2 - 8, by, bw, 56, `1회 뽑기\nFILM ${C.cost}`, () => this.doPull(1), { size: 16, color: 0x14324a, border: 0x00e5ff });
+    const b10 = G.UI.button(this, cx + bw / 2 + 8, by, bw, 56, `10회 뽑기\nFILM ${C.cost * 10}`, () => this.doPull(10), { size: 16, color: 0x4a3008, border: 0xf5e400, hover: 0x6a4810 });
     b1.setEnabled(G.Gacha.canPull(run, 1)); b10.setEnabled(G.Gacha.canPull(run, 10));
     R.add([b1, b10]);
-    R.add(G.UI.text(this, cx, by + 38, `누적 뽑기  캐릭터 ${run.pulls.char}회 · W엔진 ${run.pulls.weng}회${narrow ? '' : '   (키보드 1 / 2, Esc 닫기)'}`, 12, '#8a93b6').setOrigin(0.5, 0));
+    R.add(G.UI.text(this, cx, by + 38, `누적 뽑기  캐릭터 ${run.pulls.char}회 · W엔진 ${run.pulls.weng}회${narrow ? '' : '   (키보드 1 / 2, Esc 닫기)'}`, 12, '#8a90b8').setOrigin(0.5, 0));
   }
 
   doPull(n) {
@@ -119,7 +125,7 @@ class GachaScene extends Phaser.Scene {
     const x0 = w / 2 - ((cols - 1) * gx) / 2, y0 = h / 2 - ((rows - 1) * gy) / 2 - 20;
 
     const hasS = results.some(r => r.rank === 'S');
-    const title = G.UI.text(this, w / 2, 30, hasS ? '…강한 신호 감지!' : '신호 해독 중…', 24, hasS ? '#ffc040' : '#cfd6ff').setOrigin(0.5);
+    const title = G.UI.text(this, w / 2, 30, hasS ? '…강한 신호 감지!' : '신호 해독 중…', 24, hasS ? '#f5e400' : '#d8dcf5').setOrigin(0.5);
     R.add(title);
     const skip = this.add.rectangle(0, 0, w, h, 0, 0.001).setOrigin(0).setInteractive();
     skip.on('pointerup', () => { this.fast = true; });
@@ -128,8 +134,8 @@ class GachaScene extends Phaser.Scene {
     const cards = results.map((res, i) => {
       const x = x0 + (i % cols) * gx, y = y0 + Math.floor(i / cols) * gy;
       const c = this.add.container(x, y);
-      const back = this.add.rectangle(0, 0, cw, chh, 0x1b2033, 1).setStrokeStyle(2, 0x4a5580);
-      const mark = G.UI.text(this, 0, 0, '◈', Math.min(36, cw * 0.4), '#4a5580').setOrigin(0.5);
+      const back = this.add.rectangle(0, 0, cw, chh, G.PAL.bg1, 1).setStrokeStyle(4, G.PAL.ink);
+      const mark = G.UI.text(this, 0, 0, 'P', Math.min(44, cw * 0.45), '#2c3150', { stroke: '#05050a', strokeThickness: 4 }).setOrigin(0.5);
       c.add([back, mark]); c.back = back; c.mark = mark; c.res = res; c.cw = cw; c.chh = chh;
       R.add(c);
       c.setScale(0); this.tweens.add({ targets: c, scale: 1, delay: i * 40, duration: 200, ease: 'Back.easeOut' });
@@ -142,7 +148,7 @@ class GachaScene extends Phaser.Scene {
       const c = cards[i++];
       if (c.res.rank === 'S' && !this.fast) {
         // S 예고: 금빛 맥동 후 뒤집기
-        c.back.setStrokeStyle(4, 0xffc040);
+        c.back.setStrokeStyle(5, G.PAL.yellow);
         this.tweens.add({ targets: c, scale: 1.15, yoyo: true, repeat: 1, duration: 160, onComplete: () => this.flip(c, next) });
         this.cameras.main.shake(300, 0.006);
       } else this.flip(c, next);
@@ -154,7 +160,8 @@ class GachaScene extends Phaser.Scene {
     const res = c.res, rk = G.CONFIG.RANK[res.rank];
     const dur = this.fast ? 50 : (res.rank === 'S' ? 180 : 110);
     this.tweens.add({ targets: c, scaleX: 0, duration: dur, ease: 'Sine.easeIn', onComplete: () => {
-      c.back.setFillStyle(res.rank === 'S' ? 0x3a2600 : res.rank === 'A' ? 0x24103a : 0x0e2036, 1).setStrokeStyle(3, rk.color);
+      c.back.setFillStyle(res.rank === 'S' ? 0x3a3500 : res.rank === 'A' ? 0x3a0c24 : 0x062a33, 1).setStrokeStyle(4, rk.color);
+      c.add(G.Art.dotTile(this, -c.cw / 2 + 4, 0, c.cw - 8, c.chh / 2 - 4, rk.color, 0.25, 6, 1.4));
       c.mark.destroy();
       const fs = Math.min(40, c.cw * 0.42);
       c.add(G.UI.text(this, 0, -c.chh / 2 + fs * 0.7, res.rank, fs, rk.css).setOrigin(0.5));
@@ -171,7 +178,7 @@ class GachaScene extends Phaser.Scene {
   sBurst(c) {
     const cx = c.x, cy = c.y, color = G.CONFIG.RANK.S.color;
     this.cameras.main.shake(500, 0.022);
-    this.cameras.main.flash(350, 255, 220, 140);
+    this.cameras.main.flash(350, 255, 250, 150);
     for (let k = 0; k < 16; k++) {
       const r = this.add.rectangle(cx, cy, Math.max(this.scale.width, this.scale.height), 14, color, 0.4)
         .setOrigin(0, 0.5).setRotation((Math.PI * 2 * k) / 16).setBlendMode(Phaser.BlendModes.ADD);
@@ -193,7 +200,7 @@ class GachaScene extends Phaser.Scene {
   finishResults(results, bottomY) {
     this.busy = false;
     const hasS = results.some(r => r.rank === 'S');
-    this.root.add(G.UI.text(this, this.scale.width / 2, 62, hasS ? 'S 등급 획득!' : '뽑기 완료', 16, hasS ? '#ffc040' : '#aab3d6').setOrigin(0.5));
+    this.root.add(G.UI.text(this, this.scale.width / 2, 62, hasS ? 'S 등급 획득!' : '뽑기 완료', 16, hasS ? '#f5e400' : '#8a90b8').setOrigin(0.5));
     const w = this.scale.width, h = this.scale.height;
     const big = results.filter(r => r.big);
     const lines = big.map(r => `★ ${r.title}: ${r.sub}${r.desc ? '\n   ' + r.desc : ''}`);

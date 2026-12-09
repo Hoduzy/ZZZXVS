@@ -38,14 +38,14 @@ G.Spawner = class {
         const type = i === 0 ? 'brute' : 'warden';
         sc.spawnEnemy(type, ...this.edgePos(80));
         if (i > 0) sc.spawnEnemy('brute', ...this.edgePos(80));
-        sc.hud().announce('⚠ 엘리트 출현 ⚠', '#ffc040');
+        sc.hud().announce('⚠ 엘리트 출현 ⚠', '#f5e400');
       }
     });
     // 보스
     if (t >= C.BOSS_TIME && !this.bossSpawned) {
       this.bossSpawned = true;
       sc.boss = sc.spawnEnemy('colossus', ...this.edgePos(120));
-      sc.hud().announce('☠ 보스: 블랙아웃 콜로서스 ☠', '#ff5050', 44);
+      sc.hud().announce('☠ 보스: 블랙아웃 콜로서스 ☠', '#ff2e88', 44);
       sc.cameras.main.shake(500, 0.01);
     }
     // 일반 적
@@ -68,7 +68,7 @@ G.Spawner = class {
         const a = (Math.PI * 2 * i) / n;
         sc.spawnEnemy(type, sc.p.x + Math.cos(a) * R, sc.p.y + Math.sin(a) * R);
       }
-      sc.hud().announce('포위 웨이브!', '#ff8a8a', 26);
+      sc.hud().announce('포위 웨이브!', '#ff2e88', 26);
     }
   }
   viewRadius() { const s = this.sc.scale; return Math.hypot(s.width, s.height) / 2; }

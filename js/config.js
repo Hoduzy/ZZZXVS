@@ -3,7 +3,9 @@ window.G = window.G || {};
 G.Data = G.Data || {};
 
 G.CONFIG = {
-  FONT: "'Pretendard','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif",
+  // 영문·숫자는 Bebas Neue, 한글은 Black Han Sans 로 자동 대체
+  FONT: "'Bebas Neue','Black Han Sans','Apple SD Gothic Neo','Malgun Gothic',sans-serif",
+  FONT_KR: "'Black Han Sans','Apple SD Gothic Neo','Malgun Gothic',sans-serif",
 
   RUN_DURATION: 900,          // 15분
   ELITE_TIMES: [300, 600],    // 5분, 10분
@@ -28,13 +30,20 @@ G.CONFIG = {
   DISC_ROLL: { B: 0.70, A: 0.25, S: 0.05, up1: 0.15, up2: 0.35 },
 
   RANK: {
-    B: { color: 0x4aa3ff, css: '#4aa3ff' },
-    A: { color: 0xb05cff, css: '#c27cff' },
-    S: { color: 0xffb020, css: '#ffc040' },
+    B: { color: 0x00e5ff, css: '#00e5ff' },
+    A: { color: 0xff2e88, css: '#ff2e88' },
+    S: { color: 0xf5e400, css: '#f5e400' },
   },
 };
 
 G.RANK_ORDER = ['B', 'A', 'S'];
+
+// 아트 팔레트 (그래픽 전용)
+G.PAL = {
+  bg0: 0x0d0f1a, bg1: 0x161a2b, ink: 0x05050a,
+  yellow: 0xf5e400, cyan: 0x00e5ff, pink: 0xff2e88, white: 0xffffff,
+  css: { bg0: '#0d0f1a', bg1: '#161a2b', ink: '#05050a', yellow: '#f5e400', cyan: '#00e5ff', pink: '#ff2e88', white: '#ffffff', dim: '#8a90b8' },
+};
 G.xpForLevel = (l) => Math.floor(5 + (l - 1) * 4 + Math.pow(l - 1, 1.6));
 G.fmtTime = (s) => {
   s = Math.max(0, Math.floor(s));

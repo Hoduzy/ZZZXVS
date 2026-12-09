@@ -29,15 +29,20 @@ class GameScene extends Phaser.Scene {
 
     const w = this.scale.width, h = this.scale.height;
     this.bg = this.add.tileSprite(0, 0, w, h, 'bg_tile').setOrigin(0).setScrollFactor(0).setDepth(-100);
+    this.world = new G.WorldDeco(this);
+    G.FX.init(this);
     this.fxLow = this.add.graphics().setDepth(1);
-    this.playerImg = this.add.image(0, 0, this.run.char.sprite).setDepth(10);
+    this.playerShadow = this.add.image(0, 0, 'shadow').setDepth(2);
+    this.playerImg = this.add.sprite(0, 0, this.run.char.sprite, 0).setDepth(10).setScale(G.PLAYER_SCALE);
+    this.playerImg.play(this.run.char.sprite + '_idle');
     this.fxHigh = this.add.graphics().setDepth(30).setBlendMode(Phaser.BlendModes.ADD);
+    this.uiG = this.add.graphics().setDepth(40);
     this.p = { x: 0, y: 0, r: C.PLAYER_RADIUS, face: 1, aimX: 1, aimY: 0, dashT: 0, dx: 0, dy: 0,
                invuln: 0, hurtT: 0, dodgeCd: 0, dodgeAt: -99, perfectUsed: true };
     this.spawner = new G.Spawner(this);
 
     this.cameras.main.startFollow(this.playerImg, true, 0.2, 0.2);
-    this.slowOverlay = this.add.rectangle(-w, -h, w * 3, h * 3, 0x2a5cff, 0).setOrigin(0).setScrollFactor(0).setDepth(90);
+    this.slowOverlay = this.add.rectangle(-w, -h, w * 3, h * 3, 0x00a0c0, 0).setOrigin(0).setScrollFactor(0).setDepth(90);
 
     // 키보드
     this.keys = this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT');
@@ -58,7 +63,7 @@ class GameScene extends Phaser.Scene {
     G.uiBlocked = false;
     G.Input.reset();
     this.scene.launch('HUD');
-    this.time.delayedCall(200, () => this.hud().announce('15분간 생존하라!', '#39d0ff', 34));
+    this.time.delayedCall(200, () => this.hud().announce('15분간 생존하라!', '#00e5ff', 34));
   }
 
   hud() { return this.scene.get('HUD'); }
@@ -70,7 +75,7 @@ class GameScene extends Phaser.Scene {
 
   // ------------------------------------------------------------------ 메인 루프
   update(time, delta) {
-    if (this.ended) { this.drawFx(Math.min(delta, 50) / 1000); return; }
+    if (this.ended) { this.world.update(Math.min(delta, 50) / 1000); this.drawFx(Math.min(delta, 50) / 1000); return; }
     const rdt = Math.min(delta, 50) / 1000;
     const C = G.CONFIG;
     this.clock += rdt;
@@ -92,11 +97,13 @@ class GameScene extends Phaser.Scene {
     this.updateAttacks(wdt);
     this.processExplosions();
     this.updatePickups(rdt);
+    this.world.update(rdt);
     this.drawFx(rdt);
 
     // 슬로우 연출
     const target = this.slowT > 0 ? 0.16 : 0;
     this.slowOverlay.fillAlpha += (target - this.slowOverlay.fillAlpha) * Math.min(1, rdt * 12);
+    this.slowOverlay.setVisible(this.slowOverlay.fillAlpha > 0.005);
     const cam = this.cameras.main;
     cam.setZoom(cam.zoom + ((this.slowT > 0 ? 1.06 : 1) - cam.zoom) * Math.min(1, rdt * 8));
     this.bg.tilePositionX = cam.scrollX; this.bg.tilePositionY = cam.scrollY;
@@ -134,10 +141,12 @@ class GameScene extends Phaser.Scene {
     if (s.flags.iron4 && this.run.hp < s.maxHp * 0.5) this.run.hp = Math.min(s.maxHp, this.run.hp + s.maxHp * 0.01 * dt);
 
     const img = this.playerImg;
-    img.setPosition(p.x, p.y).setFlipX(p.face < 0);
+    img.setPosition(p.x, p.y - 6).setFlipX(p.face < 0);
     img.setAlpha(p.hurtT > 0 ? (Math.floor(this.clock * 20) % 2 ? 0.4 : 1) : (p.dashT > 0 ? 0.7 : 1));
-    // 이동 시 살짝 통통 튀는 연출
-    img.setScale(1 + (len > 0.1 ? Math.sin(this.clock * 18) * 0.04 : 0), 1 - (len > 0.1 ? Math.sin(this.clock * 18) * 0.04 : 0));
+    // 대기 / 걷기 애니메이션
+    const anim = this.run.char.sprite + (len > 0.1 || p.dashT > 0 ? '_walk' : '_idle');
+    if (img.anims.getName() !== anim) img.play(anim);
+    this.playerShadow.setPosition(p.x, p.y + 18);
   }
 
   tryDodge(mx, my) {
@@ -193,22 +202,23 @@ class GameScene extends Phaser.Scene {
     if (f.counterHaste) run.addTimed('cinema4', { atkSpeedPct: f.counterHaste }, 3);
     const R = C.DODGE.counterRadius * (f.counterRadiusMul || 1);
     this.time.delayedCall(60, () => {
-      this.novaBlast(p.x, p.y, R, C.DODGE.counterDmg * counterMul, 0xfff36b, 380);
+      this.novaBlast(p.x, p.y, R, C.DODGE.counterDmg * counterMul, G.PAL.yellow, 380);
       const targets = this.nearestEnemies(p.x, p.y, 6, R * 1.5);
-      for (const t of targets) { this.addBolt(p.x, p.y, t.x, t.y, 0xfff36b, 3); this.dealDamage(t, 1.5 * counterMul); }
+      for (const t of targets) { this.addBolt(p.x, p.y, t.x, t.y, G.PAL.yellow, 3); this.dealDamage(t, 1.5 * counterMul); }
     });
 
-    this.cameras.main.flash(160, 200, 230, 255);
+    this.cameras.main.flash(160, 120, 240, 255);
     this.cameras.main.shake(180, 0.008);
-    const t = G.UI.text(this, p.x, p.y - 46, '극한 회피!', 26, '#fff36b').setOrigin(0.5).setDepth(60);
-    this.tweens.add({ targets: t, y: t.y - 40, alpha: 0, duration: 900, ease: 'Cubic.easeOut', onComplete: () => t.destroy() });
+    G.FX.afterimages(this, this.playerImg, p.dx, p.dy);
+    G.FX.popText(this, p.x, p.y - 52, '극한 회피!', 28, '#00e5ff');
     const sp = this.add.image(p.x, p.y, 'spark').setDepth(55).setScale(0.5).setBlendMode(Phaser.BlendModes.ADD);
     this.tweens.add({ targets: sp, scale: 4, alpha: 0, angle: 90, duration: 400, onComplete: () => sp.destroy() });
   }
 
   afterImage() {
     const p = this.p;
-    const ai = this.add.image(p.x, p.y, this.run.char.sprite).setDepth(9).setAlpha(0.5).setTint(0x39d0ff).setFlipX(p.face < 0);
+    const pi = this.playerImg;
+    const ai = this.add.image(pi.x, pi.y, pi.texture.key, pi.frame.name).setDepth(9).setAlpha(0.4).setTintFill(G.PAL.cyan).setFlipX(pi.flipX).setScale(pi.scaleX);
     this.tweens.add({ targets: ai, alpha: 0, duration: 220, onComplete: () => ai.destroy() });
   }
 
@@ -228,7 +238,7 @@ class GameScene extends Phaser.Scene {
     this.cameras.main.shake(90, 0.005);
     this.playerImg.setTintFill(0xff4040);
     this.time.delayedCall(80, () => this.playerImg.clearTint());
-    this.dmgNumber(p.x, p.y - 24, d, false, '#ff5a5a');
+    this.dmgNumber(p.x, p.y - 30, d, false, '#ff2e88');
   }
 
   // ------------------------------------------------------------------ 적
@@ -291,7 +301,7 @@ class GameScene extends Phaser.Scene {
       if (e.flash > 0) img.setTintFill(0xffffff);
       else if (e.state === 'windup') {
         // 공격 예고: 주황 점멸 → 맞기 직전(0.2초) 노란 섬광 = 극한 회피 타이밍
-        if (e.t <= W) img.setTintFill(0xfff36b);
+        if (e.t <= W) img.setTintFill(G.PAL.yellow);
         else img.setTint(Math.floor(this.clock * 14) % 2 ? 0xff9a40 : 0xffffff);
       } else if (e.overloaded) img.setTint(0xa0c8ff);
       else img.clearTint();
@@ -332,7 +342,7 @@ class GameScene extends Phaser.Scene {
     const crit = Math.random() < s.critRate;
     if (crit) dmg *= 1 + s.critDmg;
     dmg *= G.rand(0.95, 1.05);
-    e.hp -= dmg; e.flash = 0.06;
+    e.hp -= dmg; e.flash = 0.05;
     if (s.flags.overload) e.overloaded = true;
     if (opts.kb) {
       const res = e.boss ? 0.05 : e.elite ? 0.2 : 1;
@@ -340,6 +350,7 @@ class GameScene extends Phaser.Scene {
       e.kbx += (dx / d) * opts.kb * res; e.kby += (dy / d) * opts.kb * res;
     }
     this.dmgNumber(e.x, e.y - e.r, dmg, crit);
+    G.FX.hit(this, e, dmg, crit);
     if (e.hp <= 0) this.killEnemy(e);
   }
 
@@ -348,10 +359,9 @@ class GameScene extends Phaser.Scene {
     e.alive = false;
     this.run.onKill();
     const def = e.def;
-    // 사망 연출
-    const img = e.img;
-    img.setTintFill(0xffffff);
-    this.tweens.add({ targets: img, scale: img.scale * 1.4, alpha: 0, duration: 140, onComplete: () => img.destroy() });
+    // 사망 연출: 하프톤 점으로 흩어짐
+    e.img.destroy();
+    G.FX.death(this, e);
 
     // 드롭
     const tm = 1 + (this.run.time / 60) * 0.08;
@@ -361,9 +371,9 @@ class GameScene extends Phaser.Scene {
       this.dropPickup('heal', e.x + 30, e.y, 0);
       this.dropPickup('magnet', e.x - 30, e.y, 0);
       this.cameras.main.shake(300, 0.012);
-      this.ringFx(e.x, e.y, 200, 0xffc040);
-      if (e.boss) { this.boss = null; this.time.delayedCall(1500, () => this.endRun(true)); this.hud().announce('보스 격파!', '#ffc040', 48); }
-      else this.hud().announce('엘리트 처치! 필름 대량 획득', '#ffc040', 26);
+      this.ringFx(e.x, e.y, 200, G.PAL.yellow);
+      if (e.boss) { this.boss = null; this.time.delayedCall(1500, () => this.endRun(true)); this.hud().announce('보스 격파!', '#f5e400', 48); }
+      else this.hud().announce('엘리트 처치! 필름 대량 획득', '#f5e400', 26);
     } else {
       this.dropPickup('xp', e.x, e.y, Math.max(1, Math.round(def.xp * tm)));
       if (Math.random() < def.film) this.dropPickup('film', e.x + G.rand(-8, 8), e.y + G.rand(-8, 8), 1);
@@ -378,7 +388,7 @@ class GameScene extends Phaser.Scene {
     let n = 0;
     while (this.explQueue.length && n < 6) {
       const ex = this.explQueue.shift(); n++;
-      this.ringFx(ex.x, ex.y, 70, 0x9ff3ff);
+      this.ringFx(ex.x, ex.y, 70, G.PAL.cyan);
       for (const e of this.queryEnemies(ex.x, ex.y, 70)) this.dealDamage(e, 0.8);
     }
     if (this.explQueue.length > 40) this.explQueue.length = 40;
@@ -523,8 +533,11 @@ class GameScene extends Phaser.Scene {
   dmgNumber(x, y, v, crit, color, prefix = '') {
     if (this.dmgTexts > 40 && !crit) return;
     this.dmgTexts++;
-    const t = G.UI.text(this, x + G.rand(-8, 8), y, prefix + Math.round(v), crit ? 20 : 14, color || (crit ? '#ffc040' : '#ffffff')).setOrigin(0.5).setDepth(50);
-    this.tweens.add({ targets: t, y: y - 28, alpha: 0, duration: crit ? 700 : 500, ease: 'Cubic.easeOut',
+    // 일반 = 흰색, 치명타 = 노랑 + 크게
+    const t = G.UI.text(this, x + G.rand(-8, 8), y, prefix + Math.round(v), crit ? 28 : 17, color || (crit ? '#f5e400' : '#ffffff'),
+      { strokeThickness: crit ? 6 : 4 }).setOrigin(0.5).setDepth(50).setScale(crit ? 1.6 : 1);
+    if (crit) this.tweens.add({ targets: t, scale: 1, duration: 120, ease: 'Back.easeOut' });
+    this.tweens.add({ targets: t, y: y - (crit ? 36 : 26), alpha: 0, delay: crit ? 250 : 120, duration: crit ? 500 : 380, ease: 'Cubic.easeOut',
       onComplete: () => { t.destroy(); this.dmgTexts--; } });
   }
 
@@ -535,47 +548,57 @@ class GameScene extends Phaser.Scene {
     for (const a of this.attacks) {
       const k = 1 - Math.max(0, a.t) / a.total;
       if (a.shape === 'circle') {
-        lo.fillStyle(0xff2020, 0.12).fillCircle(a.x, a.y, a.r);
-        lo.fillStyle(0xff3030, 0.25).fillCircle(a.x, a.y, a.r * k);
-        lo.lineStyle(2, a.t <= G.CONFIG.DODGE.perfectWindow ? 0xfff36b : 0xff5050, 0.9).strokeCircle(a.x, a.y, a.r);
+        const warn = a.t <= G.CONFIG.DODGE.perfectWindow;
+        lo.fillStyle(G.PAL.pink, 0.1).fillCircle(a.x, a.y, a.r);
+        lo.fillStyle(G.PAL.pink, 0.28).fillCircle(a.x, a.y, a.r * k);
+        lo.lineStyle(6, G.PAL.ink, 0.9).strokeCircle(a.x, a.y, a.r);
+        lo.lineStyle(3, warn ? G.PAL.yellow : G.PAL.pink, 1).strokeCircle(a.x, a.y, a.r);
       } else if (a.shape === 'line') {
         const ang = Math.atan2(a.y2 - a.y, a.x2 - a.x), nx = -Math.sin(ang) * a.w / 2, ny = Math.cos(ang) * a.w / 2;
         const ex = a.x + (a.x2 - a.x) * k, ey = a.y + (a.y2 - a.y) * k;
-        lo.fillStyle(0xff2020, 0.12).fillPoints([{ x: a.x + nx, y: a.y + ny }, { x: a.x2 + nx, y: a.y2 + ny }, { x: a.x2 - nx, y: a.y2 - ny }, { x: a.x - nx, y: a.y - ny }], true);
-        lo.fillStyle(0xff3030, 0.25).fillPoints([{ x: a.x + nx, y: a.y + ny }, { x: ex + nx, y: ey + ny }, { x: ex - nx, y: ey - ny }, { x: a.x - nx, y: a.y - ny }], true);
+        lo.fillStyle(G.PAL.pink, 0.12).fillPoints([{ x: a.x + nx, y: a.y + ny }, { x: a.x2 + nx, y: a.y2 + ny }, { x: a.x2 - nx, y: a.y2 - ny }, { x: a.x - nx, y: a.y - ny }], true);
+        lo.fillStyle(G.PAL.pink, 0.3).fillPoints([{ x: a.x + nx, y: a.y + ny }, { x: ex + nx, y: ey + ny }, { x: ex - nx, y: ey - ny }, { x: a.x - nx, y: a.y - ny }], true);
       } else if (a.shape === 'ring') {
-        lo.lineStyle(4, 0xff40a0, 0.4 + k * 0.5).strokeCircle(a.x, a.y, a.r * (1.4 - k * 0.4));
+        lo.lineStyle(4, G.PAL.pink, 0.4 + k * 0.5).strokeCircle(a.x, a.y, a.r * (1.4 - k * 0.4));
       }
     }
     // 돌진형 적 예고선
     for (const e of this.enemies) {
       if (e.def.ai === 'charger' && e.state === 'windup') {
         const L = e.def.dashSpeed * e.def.dashTime;
-        lo.lineStyle(e.r * 1.6, 0xff6020, 0.18).lineBetween(e.x, e.y, e.x + e.dirX * L, e.y + e.dirY * L);
+        lo.lineStyle(e.r * 1.6, G.PAL.pink, 0.16).lineBetween(e.x, e.y, e.x + e.dirX * L, e.y + e.dirY * L);
       }
     }
     // 번개
     this.bolts = this.bolts.filter(b => (b.life -= dt) > 0);
     for (const b of this.bolts) {
       const a = b.life / b.max;
-      hi.lineStyle(b.width + 4, b.color, 0.25 * a).strokePoints(b.pts);
+      hi.lineStyle(b.width + 8, b.color, 0.18 * a).strokePoints(b.pts);
+      hi.lineStyle(b.width + 3, b.color, 0.6 * a).strokePoints(b.pts);
       hi.lineStyle(b.width, 0xffffff, a).strokePoints(b.pts);
     }
     // 링
     this.rings = this.rings.filter(r => (r.life -= dt) > 0);
     for (const r of this.rings) {
       const k = 1 - r.life / r.max;
-      hi.lineStyle(6 * (1 - k) + 1, r.color, 1 - k).strokeCircle(r.x, r.y, r.r * (0.3 + 0.7 * Math.sqrt(k)));
+      const rr = r.r * (0.3 + 0.7 * Math.sqrt(k));
+      lo.lineStyle(10 * (1 - k) + 3, G.PAL.ink, 0.5 * (1 - k)).strokeCircle(r.x, r.y, rr);
+      hi.lineStyle(6 * (1 - k) + 1, r.color, 1 - k).strokeCircle(r.x, r.y, rr);
+      hi.lineStyle(2, 0xffffff, 0.8 * (1 - k)).strokeCircle(r.x, r.y, rr * 0.96);
       hi.fillStyle(r.color, 0.12 * (1 - k)).fillCircle(r.x, r.y, r.r * (0.3 + 0.7 * Math.sqrt(k)));
     }
+    // 엘리트 HP · 브레이크 게이지
+    this.uiG.clear();
+    G.FX.drawEliteBars(this, this.uiG, dt);
     // 회피 쿨타임 링(플레이어 발밑)
     const p = this.p;
     if (p.dodgeCd > 0 && !this.ended) {
-      lo.lineStyle(2, 0x39d0ff, 0.5).beginPath().arc(p.x, p.y, 22, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - p.dodgeCd / this.stats.dodgeCd)).strokePath();
+      lo.lineStyle(3, G.PAL.cyan, 0.6).beginPath().arc(p.x, p.y + 16, 22, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - p.dodgeCd / this.stats.dodgeCd)).strokePath();
     }
   }
 
   // ------------------------------------------------------------------ 오버레이 / 종료
+
   openLevelUp() {
     this.pendingLevelUps--;
     this.overlayOpen = true; G.uiBlocked = true;
@@ -596,7 +619,7 @@ class GameScene extends Phaser.Scene {
     const run = this.run;
     if (!victory) {
       this.playerImg.setTintFill(0xff4040);
-      this.tweens.add({ targets: this.playerImg, alpha: 0, scale: 1.8, duration: 800 });
+      this.tweens.add({ targets: this.playerImg, alpha: 0, scale: G.PLAYER_SCALE * 1.6, duration: 800 });
       this.hud().announce('신호 두절…', '#ff5050', 44);
     }
     this.time.delayedCall(victory ? 600 : 1400, () => {
